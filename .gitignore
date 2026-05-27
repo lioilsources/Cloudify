@@ -1,0 +1,20 @@
+# Go
+*/cloudify-vault
+*/gallerify/gallerify
+*/gallerify/dist/
+**/go.sum
+*.db
+
+# Flutter
+cloudify_app/.dart_tool/
+cloudify_app/.flutter-plugins
+cloudify_app/.flutter-plugins-dependencies
+cloudify_app/build/
+cloudify_app/.packages
+
+# Data
+/data/
+
+# Secrets
+.env
+*.env

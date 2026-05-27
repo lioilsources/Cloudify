@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stars"></div>
+<header>
+  <h1>{{.Title}}</h1>
+  <p class="subtitle">{{.ItemCount}} photos</p>
+</header>
+<main id="gallery"></main>
+<div id="lightbox" class="lightbox hidden">
+  <button id="lb-close">✕</button>
+  <button id="lb-prev">‹</button>
+  <img id="lb-img" src="" alt="">
+  <p id="lb-caption"></p>
+  <button id="lb-next">›</button>
+</div>
+<script>
+const items = {{.ItemsJSON}};
+</script>
+<script src="viewer.js"></script>
+</body>
+</html>

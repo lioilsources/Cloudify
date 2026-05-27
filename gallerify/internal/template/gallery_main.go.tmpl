@@ -1,0 +1,108 @@
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"runtime"
+)
+
+//go:embed assets/*
+//go:embed skin/*
+var content embed.FS
+
+type item struct {
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+	Order    int    `json:"order"`
+}
+
+func main() {
+	port := 0
+	if p := os.Getenv("GALLERIFY_PORT"); p != "" {
+		fmt.Sscan(p, &port)
+	}
+
+	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		log.Fatalf("listen: %v", err)
+	}
+
+	skinFS, _ := fs.Sub(content, "skin")
+	assetsFS, _ := fs.Sub(content, "assets")
+
+	metaData, _ := content.ReadFile("assets/metadata.json")
+	var items []item
+	_ = json.Unmarshal(metaData, &items)
+
+	title := "{{.Title}}"
+
+	indexRaw, _ := readFSFile(skinFS, "index.html")
+	tmpl := template.Must(template.New("index").Parse(string(indexRaw)))
+	itemsJSON, _ := json.Marshal(items)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		tmpl.Execute(w, struct {
+			Title     string
+			ItemCount int
+			ItemsJSON template.JS
+		}{title, len(items), template.JS(itemsJSON)})
+	})
+	mux.Handle("/style.css", serveFS(skinFS, "style.css", "text/css"))
+	mux.Handle("/viewer.js", serveFS(skinFS, "viewer.js", "application/javascript"))
+	mux.Handle("/photos/", http.StripPrefix("/photos/", http.FileServer(http.FS(assetsFS))))
+
+	addr := fmt.Sprintf("http://localhost:%d", listener.Addr().(*net.TCPAddr).Port)
+	fmt.Printf("Gallery: %s\n%s\n", title, addr)
+	openBrowser(addr)
+	log.Fatal(http.Serve(listener, mux))
+}
+
+func readFSFile(fsys fs.FS, name string) ([]byte, error) {
+	f, err := fsys.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
+func serveFS(fsys fs.FS, name, ct string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, err := readFSFile(fsys, name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", ct)
+		w.Write(data)
+	})
+}
+
+func openBrowser(url string) {
+	var cmd string
+	var args []string
+	switch runtime.GOOS {
+	case "darwin":
+		cmd, args = "open", []string{url}
+	case "windows":
+		cmd, args = "cmd", []string{"/c", "start", url}
+	default:
+		cmd, args = "xdg-open", []string{url}
+	}
+	go exec.Command(cmd, args...).Start()
+}
